@@ -208,6 +208,7 @@ if [ ! -d newlib-cygwin ]; then
 	git apply $PATCHES/newlib/0015-m68k-atari-elf-Fixed-getmode-for-stderr.patch
 	git apply $PATCHES/newlib/0016-m68k-atari-elf-Kill-is-properly-implemented-for-a-si.patch
 	git apply $PATCHES/newlib/0017-m68k-atari-elf-Fixed-bug-where-O_APPEND-not-always-d.patch
+	git apply $PATCHES/newlib/0018-m68k-atari-elf-Fixed-linker-script-for-gc-sections.patch
 	cd ..
 	end_step
 fi

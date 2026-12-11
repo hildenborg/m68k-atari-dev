@@ -1,0 +1,85 @@
+Subject: [PATCH 18/18] m68k-atari-elf: Fixed linker script for --gc-sections.
+
+With --gc-sections the startup code in .init and .fini was removed, since no
+symbol refers to most of its pieces, so main and the global constructors and
+destructors were never called. The pieces are now kept, and _init is the entry
+point.
+
+The constructor and destructor lists could also get a gap, because crtbegin.o
+and crtend.o only align .ctors and .dtors to 2. The lists are now aligned to 4.
+
+---
+--- a/libgloss/m68k/atari/atari-tos.ld
++++ b/libgloss/m68k/atari/atari-tos.ld
+@@ -6,6 +6,11 @@
+ OUTPUT_FORMAT("elf32-m68k", "elf32-m68k", "elf32-m68k")
+ OUTPUT_ARCH(m68k)
+ INPUT (crti.o crtn.o crt0.o)
++/*
++	The program starts at address 0 with _init. Naming it as the entry point makes it the
++	root that --gc-sections keeps everything reachable from.
++*/
++ENTRY (_init)
+ 
+ SECTIONS
+ {
+@@ -15,15 +20,19 @@
+ 	*/
+ 	. = 0x0;
+ 	.text : {
+-		*crti.o(.init)
+-		*crtbegin.o(.init)
+-		*crtend.o(.init)
+-		*crtn.o(.init)
+-		*crt0.o(.init)
+-		*crti.o(.fini)
+-		*crtbegin.o(.fini)
+-		*crtend.o(.fini)
+-		*crtn.o(.fini)
++		/*
++			_init and _fini are each put together from pieces in several files, and no symbol
++			refers to the later pieces. KEEP stops --gc-sections from removing them.
++		*/
++		KEEP (*crti.o(.init))
++		KEEP (*crtbegin.o(.init))
++		KEEP (*crtend.o(.init))
++		KEEP (*crtn.o(.init))
++		KEEP (*crt0.o(.init))
++		KEEP (*crti.o(.fini))
++		KEEP (*crtbegin.o(.fini))
++		KEEP (*crtend.o(.fini))
++		KEEP (*crtn.o(.fini))
+ 		*(.text*)
+ 		*(.gnu.warning)
+ 		FILL(0x0000);
+@@ -40,7 +49,7 @@
+ 		. = ALIGN(0x4);
+ 
+ 		*(.eh_frame_hdr) *(.eh_frame_entry .eh_frame_entry.*)
+-		*(.eh_frame) *(.eh_frame.*)
++		KEEP (*(.eh_frame)) *(.eh_frame.*)
+ 		*(.sframe) *(.sframe.*)
+ 		*(.gcc_except_table .gcc_except_table.*)
+ 		*(.gnu_extab*)
+@@ -48,6 +57,10 @@
+ 		/*
+ 			All constructors
+ 		*/
++		/*
++			crtbegin.o and crtend.o only align their .ctors to 2, but the list must have no gaps.
++		*/
++		. = ALIGN(0x4);
+ 		KEEP (*crtbegin.o(.ctors))
+ 		KEEP (*crtbegin?.o(.ctors))
+ 		KEEP (*(EXCLUDE_FILE (*crtend.o *crtend?.o ) .ctors))
+@@ -57,6 +70,10 @@
+ 		/*
+ 			All destructors
+ 		*/
++		/*
++			crtbegin.o and crtend.o only align their .dtors to 2, but the list must have no gaps.
++		*/
++		. = ALIGN(0x4);
+ 		KEEP (*crtbegin.o(.dtors))
+ 		KEEP (*crtbegin?.o(.dtors))
+ 		KEEP (*(EXCLUDE_FILE (*crtend.o *crtend?.o ) .dtors))
